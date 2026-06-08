@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>安全文件交换平台 - 国密算法(SM2/SM3/SM4)</title>
+    <style>
+        :root {
+            --bg: #0f1923;
+            --card-bg: #1a2736;
+            --border: #2a3a4a;
+            --accent: #00d4aa;
+            --accent2: #4a9eff;
+            --text: #e0e6ed;
+            --text2: #8899aa;
+            --danger: #ff4757;
+            --warning: #ffa502;
+            --success: #2ed573;
+            --radius: 8px;
+            --shadow: 0 4px 24px rgba(0,0,0,.3);
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height:1.6;
+        }
+        .header {
+            background: linear-gradient(135deg, #0a1620 0%, #1a3040 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 32px;
+            display:flex; align-items:center; justify-content:space-between;
+            position:sticky; top:0; z-index:100;
+        }
+        .header h1 {
+            font-size:20px;
+            font-weight:600;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .header .badge {
+            font-size:12px; background:rgba(0,212,170,.12); color:var(--accent);
+            padding:4px 12px; border-radius:20px; border:1px solid rgba(0,212,170,.25);
+        }
+        .header-algos {
+            display:flex; gap:8px; flex-wrap:wrap;
+        }
+        .algo-tag {
+            font-size:11px; background:rgba(74,158,255,.1); color:var(--accent2);
+            padding:2px 8px; border-radius:4px; font-family:monospace;
+        }
+        .container { max-width:1400px; margin:0 auto; padding:24px; }
+        .tabs {
+            display:flex; gap:2px; margin-bottom:24px;
+            background:var(--card-bg); border-radius:var(--radius);
+            padding:4px; border:1px solid var(--border);
+        }
+        .tab {
+            flex:1; padding:12px 16px; text-align:center; cursor:pointer;
+            border-radius:6px; font-size:14px; font-weight:500;
+            transition:all .2s; color:var(--text2); border:none; background:none;
+        }
+        .tab:hover { color:var(--text); background:rgba(255,255,255,.04); }
+        .tab.active { background:var(--accent); color:#000; font-weight:600; }
+        .panel { display:none; }
+        .panel.active { display:block; }
+        .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:20px; }
+        .card {
+            background:var(--card-bg); border:1px solid var(--border);
+            border-radius:var(--radius); padding:24px; box-shadow:var(--shadow);
+        }
+        .card h3 {
+            font-size:16px; margin-bottom:16px; color:var(--accent);
+            display:flex; align-items:center; gap:8px;
+        }
+        .card h3 .icon { font-size:20px; }
+        .form-group { margin-bottom:14px; }
+        .form-group label {
+            display:block; font-size:13px; color:var(--text2); margin-bottom:4px; font-weight:500;
+        }
+        .form-group select, .form-group input[type="file"] {
+            width:100%; padding:10px 12px; background:#0d1a24;
+            border:1px solid var(--border); border-radius:6px;
+            color:var(--text); font-size:14px; outline:none;
+            transition:border-color .2s;
+        }
+        .form-group select:focus, .form-group input:focus {
+            border-color:var(--accent);
+        }
+        .form-group input[type="file"] {
+            padding:8px;
+        }
+        .file-input-wrap {
+            position:relative;
+        }
+        .file-input-wrap input[type="file"] {
+            cursor:pointer;
+        }
+        .btn {
+            display:inline-flex; align-items:center; gap:6px;
+            padding:10px 20px; border-radius:6px; border:none; cursor:pointer;
+            font-size:14px; font-weight:600; transition:all .2s;
+        }
+        .btn-primary {
+            background:var(--accent); color:#000;
+        }
+        .btn-primary:hover { background:#00e6b8; transform:translateY(-1px); box-shadow:0 4px 16px rgba(0,212,170,.3); }
+        .btn-secondary {
+            background:rgba(74,158,255,.15); color:var(--accent2); border:1px solid rgba(74,158,255,.3);
+        }
+        .btn-secondary:hover { background:rgba(74,158,255,.25); }
+        .btn-danger {
+            background:rgba(255,71,87,.15); color:var(--danger); border:1px solid rgba(255,71,87,.3);
+        }
+        .btn-danger:hover { background:rgba(255,71,87,.25); }
+        .btn-sm { padding:6px 14px; font-size:12px; }
+        .btn-block { width:100%; justify-content:center; margin-top:12px; }
+        .result-box {
+            margin-top:16px; padding:14px; background:#0d1a24;
+            border-radius:6px; border:1px solid var(--border);
+        }
+        .result-box h4 {
+            font-size:13px; color:var(--accent2); margin-bottom:8px;
+        }
+        .result-box pre {
+            font-size:12px; color:var(--text); white-space:pre-wrap; word-break:break-all;
+            font-family:'Cascadia Code','Consolas',monospace; max-height:300px; overflow-y:auto;
+        }
+        .result-box .ok { color:var(--success); font-weight:600; }
+        .result-box .fail { color:var(--danger); font-weight:600; }
+        .key-list { max-height:400px; overflow-y:auto; }
+        .key-item {
+            display:flex; align-items:center; justify-content:space-between;
+            padding:10px 12px; margin-bottom:6px; background:#0d1a24;
+            border-radius:6px; border:1px solid var(--border); font-size:13px;
+        }
+        .key-item .key-info { flex:1; }
+        .key-item .key-id { font-family:monospace; font-size:12px; color:var(--accent2); }
+        .key-item .key-label { color:var(--text); }
+        .key-item .key-meta { font-size:11px; color:var(--text2); margin-top:2px; }
+        .key-item .key-actions { display:flex; gap:4px; }
+        .status-dot {
+            display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px;
+        }
+        .status-active { background:var(--success); }
+        .status-expired { background:var(--warning); }
+        .status-revoked { background:var(--danger); }
+        .status-destroyed { background:#666; }
+        .stats-bar {
+            display:flex; gap:16px; margin-bottom:20px; flex-wrap:wrap;
+        }
+        .stat-item {
+            flex:1; min-width:100px; background:var(--card-bg);
+            border:1px solid var(--border); border-radius:var(--radius);
+            padding:16px; text-align:center;
+        }
+        .stat-value { font-size:28px; font-weight:700; color:var(--accent); }
+        .stat-label { font-size:12px; color:var(--text2); margin-top:4px; }
+        .loading {
+            display:inline-block; width:16px; height:16px;
+            border:2px solid var(--border); border-top-color:var(--accent);
+            border-radius:50%; animation:spin .6s linear infinite;
+        }
+        @keyframes spin { to { transform:rotate(360deg); } }
+        .toast {
+            position:fixed; top:20px; right:20px; padding:12px 20px;
+            border-radius:var(--radius); font-size:14px; z-index:9999;
+            animation:fadeIn .3s ease;
+        }
+        .toast-success { background:var(--success); color:#000; }
+        .toast-error { background:var(--danger); color:#fff; }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:translateY(0)} }
+        .workflow-steps {
+            display:flex; gap:0; margin-bottom:20px; align-items:center;
+        }
+        .workflow-step {
+            flex:1; text-align:center; padding:12px 8px; background:var(--card-bg);
+            border:1px solid var(--border); border-radius:var(--radius);
+            font-size:12px; position:relative;
+        }
+        .workflow-step .step-num {
+            width:24px; height:24px; border-radius:50%; background:var(--accent);
+            color:#000; display:inline-flex; align-items:center; justify-content:center;
+            font-weight:700; font-size:12px; margin-bottom:4px;
+        }
+        .workflow-arrow { margin:0 4px; color:var(--text2); font-size:18px; }
+        .text-area-input {
+            width:100%; min-height:200px; padding:10px; background:#0d1a24;
+            border:1px solid var(--border); border-radius:6px; color:var(--text);
+            font-family:'Cascadia Code','Consolas',monospace; font-size:12px;
+            resize:vertical; outline:none;
+        }
+        .text-area-input:focus { border-color:var(--accent); }
+        .checkbox-group {
+            display:flex; align-items:center; gap:8px; margin:8px 0;
+        }
+        .checkbox-group input { accent-color:var(--accent); }
+        @media (max-width:768px) {
+            .grid { grid-template-columns:1fr; }
+            .header { padding:12px 16px; }
+            .container { padding:12px; }
+            .tabs { flex-wrap:wrap; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div>
+        <h1>🔐 安全文件交换平台</h1>
+        <div class="header-algos" style="margin-top:4px;">
+            <span class="algo-tag">SM2 签名/密钥协商</span>
+            <span class="algo-tag">SM3 摘要</span>
+            <span class="algo-tag">SM4 加密</span>
+        </div>
+    </div>
+    <div>
+        <span class="badge" id="sysStatus">🟢 系统就绪</span>
+    </div>
+</div>
+
+<div class="container">
+    <!-- 状态概览 -->
+    <div class="stats-bar" id="statsBar">
+        <div class="stat-item"><div class="stat-value" id="statTotal">0</div><div class="stat-label">密钥总数</div></div>
+        <div class="stat-item"><div class="stat-value" id="statActive">0</div><div class="stat-label">活跃密钥</div></div>
+        <div class="stat-item"><div class="stat-value" id="statExpired">0</div><div class="stat-label">已过期</div></div>
+        <div class="stat-item"><div class="stat-value" id="statRevoked">0</div><div class="stat-label">已吊销</div></div>
+    </div>
+
+    <!-- 功能标签页 -->
+    <div class="tabs">
+        <button class="tab active" onclick="switchTab('transfer')">📁 安全传输</button>
+        <button class="tab" onclick="switchTab('sign')">✍️ 签名验签</button>
+        <button class="tab" onclick="switchTab('encrypt')">🔒 加解密</button>
+        <button class="tab" onclick="switchTab('checksum')">✅ 完整性校验</button>
+        <button class="tab" onclick="switchTab('keys')">🔑 密钥管理</button>
+        <button class="tab" onclick="switchTab('test')">🧪 算法验证</button>
+    </div>
+
+    <!-- ==================== 安全传输面板 ==================== -->
+    <div class="panel active" id="panel-transfer">
+        <div class="workflow-steps">
+            <div class="workflow-step"><div class="step-num">1</div>上传文件</div>
+            <span class="workflow-arrow">→</span>
+            <div class="workflow-step"><div class="step-num">2</div>SM4加密</div>
+            <span class="workflow-arrow">→</span>
+            <div class="workflow-step"><div class="step-num">3</div>SM2签名</div>
+            <span class="workflow-arrow">→</span>
+            <div class="workflow-step"><div class="step-num">4</div>SM3摘要</div>
+            <span class="workflow-arrow">→</span>
+            <div class="workflow-step"><div class="step-num">5</div>安全传输</div>
+            <span class="workflow-arrow">→</span>
+            <div class="workflow-step"><div class="step-num">6</div>解密验证</div>
+        </div>
+        <div class="grid">
+            <!-- 发送方 -->
+            <div class="card">
+                <h3><span class="icon">📤</span> 发送方 - 加密签名</h3>
+                <div class="form-group">
+                    <label>选择文件</label>
+                    <input type="file" id="sendFile" class="file-input">
+                </div>
+                <div class="form-group">
+                    <label>SM4 加密密钥</label>
+                    <select id="sendSm4Key"><option value="">选择密钥(留空则自动生成)</option></select>
+                </div>
+                <div class="form-group">
+                    <label>SM2 签名密钥 (可选)</label>
+                    <select id="sendSm2Key"><option value="">不签名</option></select>
+                </div>
+                <button class="btn btn-primary btn-block" onclick="sendEncrypt()">
+                    🔐 加密并签名
+                </button>
+                <div class="result-box" id="sendResult" style="display:none;">
+                    <h4>传输包 (发送给接收方)</h4>
+                    <pre id="sendResultContent"></pre>
+                    <button class="btn btn-secondary btn-sm" onclick="copyTransferPackage()" style="margin-top:8px;">📋 复制传输包</button>
+                </div>
+            </div>
+            <!-- 接收方 -->
+            <div class="card">
+                <h3><span class="icon">📥</span> 接收方 - 解密验证</h3>
+                <div class="form-group">
+                    <label>上传加密文件</label>
+                    <input type="file" id="recvFile" class="file-input">
+                </div>
+                <div class="form-group">
+                    <label>粘贴传输包 (JSON)</label>
+                    <textarea id="recvPackage" class="text-area-input" placeholder='粘贴发送方提供的传输包 JSON 数据...'></textarea>
+                </div>
+                <button class="btn btn-primary btn-block" onclick="recvDecrypt()">
+                    🔓 解密并验证
+                </button>
+                <div class="result-box" id="recvResult" style="display:none;">
+                    <h4>验证结果</h4>
+                    <pre id="recvResultContent"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 签名验签面板 ==================== -->
+    <div class="panel" id="panel-sign">
+        <div class="grid">
+            <div class="card">
+                <h3><span class="icon">✍️</span> SM2 文件签名</h3>
+                <div class="form-group">
+                    <label>选择文件</label>
+                    <input type="file" id="signFile" class="file-input">
+                </div>
+                <div class="form-group">
+                    <label>SM2 签名密钥</label>
+                    <select id="signKeySelect"><option value="">请选择密钥</option></select>
+                </div>
+                <button class="btn btn-primary btn-block" onclick="signFileAction()">✍️ 生成签名</button>
+                <div class="result-box" id="signResultBox" style="display:none;">
+                    <h4>签名结果</h4>
+                    <pre id="signResultContent"></pre>
+                    <button class="btn btn-secondary btn-sm" onclick="copySignResult()" style="margin-top:8px;">📋 复制签名信息</button>
+                </div>
+            </div>
+            <div class="card">
+                <h3><span class="icon">🔍</span> SM2 签名验证</h3>
+                <div class="form-group">
+                    <label>上传待验证文件</label>
+                    <input type="file" id="verifyFile" class="file-input">
+                </div>
+                <div class="form-group">
+                    <label>粘贴签名信息 (JSON)</label>
+                    <textarea id="verifySignInfo" class="text-area-input" placeholder='粘贴签名信息 JSON...'></textarea>
+                </div>
+                <button class="btn btn-primary btn-block" onclick="verifyFileAction()">🔍 验证签名</button>
+                <div class="result-box" id="verifyResultBox" style="display:none;">
+                    <h4>验证结果</h4>
+                    <pre id="verifyResultContent"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 加解密面板 ==================== -->
+    <div class="panel" id="panel-encrypt">
+        <div class="grid">
+            <div class="card">
+                <h3><span class="icon">🔒</span> SM4 文件加密</h3>
+                <div class="form-group">
+                    <label>选择文件</label>
+                    <input type="file" id="encryptFile" class="file-input">
+                </div>
+                <div class="form-group">
+                    <label>SM4 加密密钥</label>
+                    <select id="encryptKeySelect"><option value="">选择密钥(留空自动生成)</option></select>
+                </div>
+                <button class="btn btn-primary btn-block" onclick="encryptFileAction()">🔒 加密文件</button>
+                <div class="result-box" id="encryptResultBox" style="display:none;">
+                    <h4>加密结果</h4>
+                    <pre id="encryptResultContent"></pre>
+                </div>
+            </div>
+            <div class="card">
+                <h3><span class="icon">🔓</span> SM4 文件解密</h3>
+                <div class="form-group">
+                    <label>上传加密文件</label>
+                    <input type="file" id="decryptFile" class="file-input">
+                </div>
+                <div class="form-group">
+                    <label>粘贴加密元数据 (JSON)</label>
+                    <textarea id="decryptMetadata" class="text-area-input" placeholder='粘贴加密时生成的元数据 JSON...'></textarea>
+                </div>
+                <button class="btn btn-primary btn-block" onclick="decryptFileAction()">🔓 解密文件</button>
+                <div class="result-box" id="decryptResultBox" style="display:none;">
+                    <h4>解密结果</h4>
+                    <pre id="decryptResultContent"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 完整性校验面板 ==================== -->
+    <div class="panel" id="panel-checksum">
+        <div class="grid">
+            <div class="card">
+                <h3><span class="icon">📊</span> SM3 计算校验和</h3>
+                <div class="form-group">
+                    <label>选择文件</label>
+                    <input type="file" id="checksumFile" class="file-input">
+                </div>
+                <button class="btn btn-primary btn-block" onclick="computeChecksum()">📊 计算 SM3 摘要</button>
+                <div class="result-box" id="checksumResultBox" style="display:none;">
+                    <h4>SM3 摘要结果</h4>
+                    <pre id="checksumResultContent"></pre>
+                </div>
+            </div>
+            <div class="card">
+                <h3><span class="icon">✅</span> SM3 完整性校验</h3>
+                <div class="form-group">
+                    <label>上传待校验文件</label>
+                    <input type="file" id="verifyChecksumFile" class="file-input">
+                </div>
+                <div class="form-group">
+                    <label>预期 SM3 摘要 (Base64)</label>
+                    <input type="text" id="expectedDigest" placeholder="粘贴预期的 Base64 摘要值..." style="font-family:monospace;font-size:13px;width:100%;padding:10px;background:#0d1a24;border:1px solid var(--border);border-radius:6px;color:var(--text);outline:none;">
+                </div>
+                <button class="btn btn-primary btn-block" onclick="verifyChecksum()">✅ 校验完整性</button>
+                <div class="result-box" id="verifyChecksumResultBox" style="display:none;">
+                    <h4>校验结果</h4>
+                    <pre id="verifyChecksumResultContent"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 密钥管理面板 ==================== -->
+    <div class="panel" id="panel-keys">
+        <div class="grid">
+            <div class="card">
+                <h3><span class="icon">🔑</span> 生成新密钥</h3>
+                <div class="form-group">
+                    <label>密钥类型</label>
+                    <select id="newKeyType">
+                        <option value="sm2_sign">SM2 签名密钥对</option>
+                        <option value="sm2_keyexch">SM2 密钥协商密钥对</option>
+                        <option value="sm4_session">SM4 会话密钥</option>
+                        <option value="sm4_file">SM4 文件加密密钥</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>标签</label>
+                    <input type="text" id="newKeyLabel" placeholder="密钥用途说明..." style="width:100%;padding:10px;background:#0d1a24;border:1px solid var(--border);border-radius:6px;color:var(--text);outline:none;">
+                </div>
+                <div class="form-group">
+                    <label>有效期(天)</label>
+                    <input type="number" id="newKeyValidity" value="365" style="width:100%;padding:10px;background:#0d1a24;border:1px solid var(--border);border-radius:6px;color:var(--text);outline:none;">
+                </div>
+                <button class="btn btn-primary btn-block" onclick="generateKey()">🔑 生成密钥</button>
+                <div class="result-box" id="genKeyResult" style="display:none;">
+                    <h4>密钥已生成</h4>
+                    <pre id="genKeyResultContent"></pre>
+                </div>
+            </div>
+            <div class="card">
+                <h3><span class="icon">📋</span> 密钥列表</h3>
+                <div style="display:flex;gap:8px;margin-bottom:12px;">
+                    <button class="btn btn-secondary btn-sm" onclick="refreshKeys()">🔄 刷新</button>
+                    <button class="btn btn-secondary btn-sm" onclick="checkExpired()">⏰ 检查过期</button>
+                </div>
+                <div class="key-list" id="keyList">
+                    <div style="text-align:center;padding:20px;color:var(--text2);">加载中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 算法验证面板 ==================== -->
+    <div class="panel" id="panel-test">
+        <div class="grid">
+            <div class="card">
+                <h3><span class="icon">🧪</span> SM2 签名验签测试</h3>
+                <button class="btn btn-primary btn-block" onclick="runTest('sm2')">运行 SM2 测试</button>
+                <div class="result-box" id="testSm2Result" style="display:none;">
+                    <h4>SM2 测试结果</h4>
+                    <pre id="testSm2Content"></pre>
+                </div>
+            </div>
+            <div class="card">
+                <h3><span class="icon">🧪</span> SM3 摘要完整性测试</h3>
+                <button class="btn btn-primary btn-block" onclick="runTest('sm3')">运行 SM3 测试</button>
+                <div class="result-box" id="testSm3Result" style="display:none;">
+                    <h4>SM3 测试结果</h4>
+                    <pre id="testSm3Content"></pre>
+                </div>
+            </div>
+            <div class="card">
+                <h3><span class="icon">🧪</span> SM4 加解密测试</h3>
+                <button class="btn btn-primary btn-block" onclick="runTest('sm4')">运行 SM4 测试</button>
+                <div class="result-box" id="testSm4Result" style="display:none;">
+                    <h4>SM4 测试结果</h4>
+                    <pre id="testSm4Content"></pre>
+                </div>
+            </div>
+            <div class="card">
+                <h3><span class="icon">🚀</span> 全流程集成验证</h3>
+                <button class="btn btn-primary btn-block" onclick="runTest('all')">运行全流程测试</button>
+                <div class="result-box" id="testAllResult" style="display:none;">
+                    <h4>集成测试结果</h4>
+                    <pre id="testAllContent"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== 全局状态 ====================
+const API = '';
+let currentTransferPackage = null;
+let currentSignResult = null;
+let currentEncryptResult = null;
+let keyCache = [];
+
+// ==================== 界面切换 ====================
+function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelector(`.tab[onclick="switchTab('${name}')"]`).classList.add('active');
+    document.getElementById(`panel-${name}`).classList.add('active');
+    if (name === 'keys') refreshKeys();
+    if (name === 'transfer' || name === 'sign' || name === 'encrypt') loadKeySelects();
+}
+
+// ==================== Toast提示 ====================
+function toast(msg, type) {
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.textContent = msg;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+}
+
+// ==================== API 封装 ====================
+async function apiGet(path) {
+    const r = await fetch(API + path);
+    return r.json();
+}
+
+async function apiPostFile(path, file, extraData = {}) {
+    const fd = new FormData();
+    fd.append('file', file);
+    for (const [k, v] of Object.entries(extraData)) {
+        fd.append(k, v);
+    }
+    const r = await fetch(API + path, { method: 'POST', body: fd });
+    const contentType = r.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+        return r.json();
+    }
+    // 文件下载
+    const blob = await r.blob();
+    const disp = r.headers.get('content-disposition') || '';
+    const match = disp.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+    const filename = match ? match[1].replace(/['"]/g, '') : 'decrypted_file';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(url);
+    return { success: true, downloaded: true, filename };
+}
+
+// ==================== 密钥加载 ====================
+async function loadKeys() {
+    try {
+        const data = await apiGet('/api/keys');
+        if (data.success) {
+            keyCache = data.keys || [];
+            updateStats(data.stats);
+        }
+    } catch (e) {
+        console.error('加载密钥失败:', e);
+    }
+}
+
+function updateStats(stats) {
+    if (!stats) return;
+    document.getElementById('statTotal').textContent = stats.total || 0;
+    document.getElementById('statActive').textContent = stats.active || 0;
+    document.getElementById('statExpired').textContent = stats.expired || 0;
+    document.getElementById('statRevoked').textContent = stats.revoked || 0;
+}
+
+function loadKeySelects() {
+    const sm2Keys = keyCache.filter(k => k.key_type.startsWith('sm2') && k.status === 'active');
+    const sm4Keys = keyCache.filter(k => k.key_type.startsWith('sm4') && k.status === 'active');
+
+    const selectIds = ['sendSm2Key', 'signKeySelect'];
+    selectIds.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        sel.innerHTML = '<option value="">请选择密钥</option>';
+        sm2Keys.forEach(k => {
+            sel.innerHTML += `<option value="${k.key_id}">${k.label || k.key_id.substring(0,20)} (${k.key_type})</option>`;
+        });
+    });
+
+    const sm4SelectIds = ['sendSm4Key', 'encryptKeySelect'];
+    sm4SelectIds.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        sel.innerHTML = '<option value="">选择密钥(留空自动生成)</option>';
+        sm4Keys.forEach(k => {
+            sel.innerHTML += `<option value="${k.key_id}">${k.label || k.key_id.substring(0,20)} (${k.key_type})</option>`;
+        });
+    });
+}
+
+async function refreshKeys() {
+    await loadKeys();
+    renderKeyList();
+}
+
+function renderKeyList() {
+    const container = document.getElementById('keyList');
+    if (!keyCache.length) {
+        container.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text2);">暂无密钥</div>';
+        return;
+    }
+    container.innerHTML = keyCache.map(k => `
+        <div class="key-item">
+            <div class="key-info">
+                <div>
+                    <span class="status-dot status-${k.status}"></span>
+                    <span class="key-id">${k.key_id.substring(0,30)}...</span>
+                </div>
+                <div class="key-label">${k.label || '(无标签)'} | ${k.key_type}</div>
+                <div class="key-meta">创建: ${k.created_at?.substring(0,10) || '-'} | 过期: ${k.expires_at?.substring(0,10) || '-'} | v${k.version}</div>
+            </div>
+            <div class="key-actions">
+                ${k.status === 'active' ? `
+                    <button class="btn btn-secondary btn-sm" onclick="rotateKey('${k.key_id}')" title="轮换">🔄</button>
+                    <button class="btn btn-danger btn-sm" onclick="revokeKey('${k.key_id}')" title="吊销">🚫</button>
+                    <button class="btn btn-danger btn-sm" onclick="destroyKey('${k.key_id}')" title="销毁">💥</button>
+                ` : `<span style="font-size:11px;color:var(--text2);">${k.status}</span>`}
+                ${k.key_type.startsWith('sm2') ? `<button class="btn btn-secondary btn-sm" onclick="exportPubKey('${k.key_id}')" title="导出公钥">📤</button>` : ''}
+            </div>
+        </div>
+    `).join('');
+}
+
+async function generateKey() {
+    const type = document.getElementById('newKeyType').value;
+    const label = document.getElementById('newKeyLabel').value;
+    const validity = document.getElementById('newKeyValidity').value;
+    try {
+        const r = await fetch(API + '/api/keys/generate', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ key_type: type, label, validity: parseInt(validity), validity_hours: type.startsWith('sm4') ? parseInt(validity)*24 : null })
+        });
+        const data = await r.json();
+        if (data.success) {
+            document.getElementById('genKeyResult').style.display = 'block';
+            document.getElementById('genKeyResultContent').textContent = JSON.stringify(data.key, null, 2);
+            toast('密钥生成成功!', 'success');
+            refreshKeys();
+        } else {
+            toast('生成失败: ' + data.error, 'error');
+        }
+    } catch (e) {
+        toast('请求失败: ' + e.message, 'error');
+    }
+}
+
+async function rotateKey(keyId) {
+    if (!confirm('确认轮换此密钥? 旧密钥将被吊销。')) return;
+    try {
+        const r = await fetch(API + `/api/keys/${keyId}/rotate`, { method: 'POST' });
+        const data = await r.json();
+        if (data.success) {
+            toast('密钥轮换成功!', 'success');
+            refreshKeys();
+        } else {
+            toast('轮换失败: ' + data.error, 'error');
+        }
+    } catch (e) { toast('请求失败', 'error'); }
+}
+
+async function revokeKey(keyId) {
+    if (!confirm('确认吊销此密钥?')) return;
+    try {
+        const r = await fetch(API + `/api/keys/${keyId}/revoke`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ reason: '用户手动吊销' })
+        });
+        const data = await r.json();
+        toast(data.success ? '密钥已吊销' : '吊销失败', data.success ? 'success' : 'error');
+        refreshKeys();
+    } catch (e) { toast('请求失败', 'error'); }
+}
+
+async function destroyKey(keyId) {
+    if (!confirm('确认销毁此密钥? 此操作不可逆!')) return;
+    try {
+        const r = await fetch(API + `/api/keys/${keyId}`, { method: 'DELETE' });
+        const data = await r.json();
+        toast(data.success ? '密钥已安全销毁' : '销毁失败', data.success ? 'success' : 'error');
+        refreshKeys();
+    } catch (e) { toast('请求失败', 'error'); }
+}
+
+async function exportPubKey(keyId) {
+    try {
+        const data = await apiGet(`/api/keys/${keyId}/export`);
+        if (data.success) {
+            await navigator.clipboard.writeText(data.public_key_hex);
+            toast('公钥已复制到剪贴板', 'success');
+        }
+    } catch (e) { toast('导出失败', 'error'); }
+}
+
+async function checkExpired() {
+    try {
+        await apiGet('/api/status');
+        refreshKeys();
+        toast('过期检查完成', 'success');
+    } catch (e) { toast('检查失败', 'error'); }
+}
+
+// ==================== 安全传输 ====================
+async function sendEncrypt() {
+    const fileEl = document.getElementById('sendFile');
+    const file = fileEl.files[0];
+    if (!file) { toast('请选择文件', 'error'); return; }
+    const sm4KeyId = document.getElementById('sendSm4Key').value;
+    const sm2KeyId = document.getElementById('sendSm2Key').value;
+
+    const btn = event.target;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="loading"></span> 加密中...';
+
+    try {
+        const data = await apiPostFile('/api/transfer/send', file, {
+            sm4_key_id: sm4KeyId,
+            sign_key_id: sm2KeyId
+        });
+        if (data.success) {
+            currentTransferPackage = data.transfer_package;
+            document.getElementById('sendResult').style.display = 'block';
+            document.getElementById('sendResultContent').textContent = JSON.stringify(data.transfer_package, null, 2);
+            toast('文件加密签名完成!', 'success');
+        } else {
+            toast('加密失败: ' + data.error, 'error');
+        }
+    } catch (e) {
+        toast('请求失败: ' + e.message, 'error');
+    }
+    btn.disabled = false;
+    btn.innerHTML = '🔐 加密并签名';
+}
+
+async function recvDecrypt() {
+    const fileEl = document.getElementById('recvFile');
+    const file = fileEl.files[0];
+    if (!file) { toast('请上传加密文件', 'error'); return; }
+
+    let transferPackage;
+    try {
+        transferPackage = JSON.parse(document.getElementById('recvPackage').value);
+    } catch (e) {
+        toast('传输包 JSON 格式错误', 'error'); return;
+    }
+
+    try {
+        const data = await apiPostFile('/api/transfer/receive', file, {
+            transfer_package: JSON.stringify(transferPackage)
+        });
+        const resultBox = document.getElementById('recvResult');
+        const resultContent = document.getElementById('recvResultContent');
+
+        if (data.downloaded) {
+            resultBox.style.display = 'block';
+            resultContent.innerHTML = '<span class="ok">✅ 文件解密成功，已开始下载</span>';
+            toast('文件已解密下载!', 'success');
+        } else if (data.success) {
+            resultBox.style.display = 'block';
+            resultContent.textContent = JSON.stringify(data, null, 2);
+        } else {
+            resultBox.style.display = 'block';
+            resultContent.innerHTML = '<span class="fail">❌ ' + (data.error || '解密失败') + '</span>\n' + JSON.stringify(data.verification || {}, null, 2);
+            toast('解密验证失败', 'error');
+        }
+    } catch (e) {
+        toast('请求失败: ' + e.message, 'error');
+    }
+}
+
+function copyTransferPackage() {
+    if (currentTransferPackage) {
+        navigator.clipboard.writeText(JSON.stringify(currentTransferPackage, null, 2));
+        toast('传输包已复制', 'success');
+    }
+}
+
+// ==================== 签名验签 ====================
+async function signFileAction() {
+    const file = document.getElementById('signFile').files[0];
+    const keyId = document.getElementById('signKeySelect').value;
+    if (!file) { toast('请选择文件', 'error'); return; }
+    if (!keyId) { toast('请选择签名密钥', 'error'); return; }
+    try {
+        const data = await apiPostFile('/api/sign', file, { key_id: keyId });
+        if (data.success) {
+            currentSignResult = data.signature;
+            document.getElementById('signResultBox').style.display = 'block';
+            document.getElementById('signResultContent').textContent = JSON.stringify(data.signature, null, 2);
+            toast('签名生成成功!', 'success');
+        } else {
+            toast('签名失败: ' + data.error, 'error');
+        }
+    } catch (e) { toast('请求失败', 'error'); }
+}
+
+async function verifyFileAction() {
+    const file = document.getElementById('verifyFile').files[0];
+    if (!file) { toast('请上传文件', 'error'); return; }
+    let signInfo;
+    try {
+        signInfo = JSON.parse(document.getElementById('verifySignInfo').value);
+    } catch (e) { toast('签名信息JSON格式错误', 'error'); return; }
+    try {
+        const data = await apiPostFile('/api/verify', file, { sign_info: JSON.stringify(signInfo) });
+        const resultBox = document.getElementById('verifyResultBox');
+        const resultContent = document.getElementById('verifyResultContent');
+        resultBox.style.display = 'block';
+        if (data.success) {
+            const v = data.verification;
+            let html = v.valid ? '<span class="ok">✅ 签名验证通过</span>\n' : '<span class="fail">❌ 签名验证失败</span>\n';
+            html += `摘要匹配: ${v.digest_match ? '✅' : '❌'}\n`;
+            html += `签名有效: ${v.signature_valid ? '✅' : '❌'}\n`;
+            html += `详情: ${v.details}`;
+            resultContent.innerHTML = html;
+        } else {
+            resultContent.textContent = '错误: ' + data.error;
+        }
+    } catch (e) { toast('请求失败', 'error'); }
+}
+
+function copySignResult() {
+    if (currentSignResult) {
+        navigator.clipboard.writeText(JSON.stringify(currentSignResult, null, 2));
+        toast('签名信息已复制', 'success');
+    }
+}
+
+// ==================== 加解密 ====================
+async function encryptFileAction() {
+    const file = document.getElementById('encryptFile').files[0];
+    const keyId = document.getElementById('encryptKeySelect').value;
+    if (!file) { toast('请选择文件', 'error'); return; }
+    try {
+        const data = await apiPostFile('/api/encrypt', file, { sm4_key_id: keyId });
+        if (data.success) {
+            currentEncryptResult = data.transfer_package;
+            document.getElementById('encryptResultBox').style.display = 'block';
+            document.getElementById('encryptResultContent').textContent = JSON.stringify(data.transfer_package, null, 2);
+            toast('文件加密完成!', 'success');
+        } else {
+            toast('加密失败: ' + data.error, 'error');
+        }
+    } catch (e) { toast('请求失败', 'error'); }
+}
+
+async function decryptFileAction() {
+    const file = document.getElementById('decryptFile').files[0];
+    if (!file) { toast('请上传加密文件', 'error'); return; }
+    let metadata;
+    try {
+        metadata = JSON.parse(document.getElementById('decryptMetadata').value);
+    } catch (e) { toast('元数据JSON格式错误', 'error'); return; }
+    try {
+        const data = await apiPostFile('/api/decrypt', file, { transfer_package: JSON.stringify(metadata) });
+        if (data.downloaded) {
+            document.getElementById('decryptResultBox').style.display = 'block';
+            document.getElementById('decryptResultContent').innerHTML = '<span class="ok">✅ 文件解密成功，已开始下载</span>';
+            toast('文件已解密下载!', 'success');
+        } else {
+            document.getElementById('decryptResultBox').style.display = 'block';
+            document.getElementById('decryptResultContent').textContent = JSON.stringify(data, null, 2);
+        }
+    } catch (e) { toast('请求失败', 'error'); }
+}
+
+// ==================== 完整性校验 ====================
+async function computeChecksum() {
+    const file = document.getElementById('checksumFile').files[0];
+    if (!file) { toast('请选择文件', 'error'); return; }
+    try {
+        const data = await apiPostFile('/api/checksum', file, {});
+        if (data.success) {
+            document.getElementById('checksumResultBox').style.display = 'block';
+            document.getElementById('checksumResultContent').textContent = JSON.stringify(data.checksum, null, 2);
+            toast('SM3摘要计算完成', 'success');
+        } else {
+            toast('计算失败: ' + data.error, 'error');
+        }
+    } catch (e) { toast('请求失败', 'error'); }
+}
+
+async function verifyChecksum() {
+    const file = document.getElementById('verifyChecksumFile').files[0];
+    const expectedDigest = document.getElementById('expectedDigest').value.trim();
+    if (!file) { toast('请选择文件', 'error'); return; }
+    if (!expectedDigest) { toast('请输入预期SM3摘要', 'error'); return; }
+    try {
+        const data = await apiPostFile('/api/verify-checksum', file, { expected_digest_b64: expectedDigest });
+        const resultBox = document.getElementById('verifyChecksumResultBox');
+        const resultContent = document.getElementById('verifyChecksumResultContent');
+        resultBox.style.display = 'block';
+        if (data.success) {
+            const html = data.match
+                ? '<span class="ok">✅ 完整性校验通过 - 文件未被篡改</span>'
+                : '<span class="fail">❌ 完整性校验失败 - 文件已被篡改!</span>';
+            resultContent.innerHTML = html + `\n预期摘要: ${data.expected_digest_b64?.substring(0,40)}...\n计算摘要: ${data.computed_digest_b64?.substring(0,40)}...`;
+        } else {
+            resultContent.textContent = '错误: ' + data.error;
+        }
+    } catch (e) { toast('请求失败', 'error'); }
+}
+
+// ==================== 算法测试 ====================
+async function runTest(algo) {
+    const boxEl = document.getElementById(`test${algo === 'all' ? 'All' : algo.charAt(0).toUpperCase() + algo.slice(1)}Result`);
+    const contentEl = document.getElementById(`test${algo === 'all' ? 'All' : algo.charAt(0).toUpperCase() + algo.slice(1)}Content`);
+
+    // Show loading
+    contentEl.textContent = '⏳ 运行中...';
+    boxEl.style.display = 'block';
+
+    try {
+        const data = await apiGet(algo === 'all' ? '/api/test/all' : `/api/test/${algo}`);
+        if (data.success) {
+            if (algo === 'all') {
+                let html = data.all_pass ? '<span class="ok">🎉 国密算法全流程验证通过!</span>\n\n' : '<span class="fail">⚠️ 部分验证失败</span>\n\n';
+                for (const [name, result] of Object.entries(data.results)) {
+                    html += `${name}: ${result}\n`;
+                }
+                contentEl.innerHTML = html;
+            } else {
+                contentEl.textContent = JSON.stringify(data, null, 2);
+            }
+            toast(data.message || '测试完成', data.success ? 'success' : 'error');
+        } else {
+            contentEl.textContent = '错误: ' + (data.error || '未知错误');
+        }
+    } catch (e) {
+        contentEl.textContent = '请求失败: ' + e.message;
+    }
+}
+
+// ==================== 初始化 ====================
+async function init() {
+    try {
+        const status = await apiGet('/api/status');
+        if (status.success) {
+            document.getElementById('sysStatus').textContent = '🟢 ' + status.status;
+            updateStats(status.key_stats);
+        }
+    } catch (e) {
+        document.getElementById('sysStatus').textContent = '🔴 连接失败';
+    }
+    await loadKeys();
+    renderKeyList();
+    loadKeySelects();
+}
+
+init();
+</script>
+</body>
+</html>

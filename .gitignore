@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+backend/uploads/*
+backend/encrypted_files/*
+backend/keys/*
+!backend/keys/.gitkeep
+!backend/uploads/.gitkeep
+!backend/encrypted_files/.gitkeep
+
+# Playwright CLI temp files
+.playwright-cli/
+
+# Screenshots are kept (committed for README)
